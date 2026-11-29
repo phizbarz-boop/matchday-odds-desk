@@ -78,7 +78,7 @@ buttons[0].addEventListener('click',()=>{
  document.getElementById('virtual-table-only').checked=true;
  document.getElementById('virtual-trusted').checked=false;
  document.getElementById('virtual-one-listed').checked=false;
- const rows=['o05','u45','u55','h35'];
+ const rows=['u55','h35'];
  box.querySelectorAll('input').forEach(input=>{input.checked=rows.includes(input.value);});
  buildVirtualTicket(false);
 });
