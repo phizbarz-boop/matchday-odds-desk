@@ -90,9 +90,14 @@ test('RDP follows the table whitelist and starts at ₦2,000 with 1.11-1.55',()=
  assert.equal(roll.RDP.minOdds,1.11);assert.equal(roll.RDP.maxOdds,1.55);assert.equal(roll.RDP.maxLegs,2);assert.equal(roll.RDP.opening,200000);
  assert.deepEqual([...roll.RDP.marketFields],['o05','u45','u55','h35']);
  assert.equal(roll.rdpWhitelistAllowed({field:'u55',country:'spain',home:'ESP',away:'RMA'}),true);
- assert.equal(roll.rdpWhitelistAllowed({field:'o05',country:'england',home:'NFO',away:'ARS'}),false);
+ assert.equal(roll.rdpWhitelistAllowed({field:'o05',country:'england',home:'NFO',away:'ARS'}),true);
+ assert.equal(roll.rdpWhitelistAllowed({field:'o05',country:'england',home:'SUN',away:'LEE'}),false);
  assert.equal(roll.rdpWhitelistAllowed({field:'tu25',country:'germany',home:'KOE',away:'BAY',side:'home'}),false);
+ assert.equal(roll.rdpWhitelistAllowed({field:'h35',country:'spain',home:'ESP',away:'RMA'}),true);
  assert.equal(roll.rdpWhitelistAllowed({field:'h35',country:'spain',home:'GET',away:'RMA'}),true);
+ assert.equal(roll.rdpWhitelistAllowed({field:'h25',country:'spain',home:'VCF',away:'RMA'}),true);
+ assert.equal(roll.rdpWhitelistAllowed({field:'h25',country:'spain',home:'RAY',away:'RMA'}),false);
+ assert.equal(roll.rdpWhitelistAllowed({field:'tu25',country:'spain',home:'RAY',away:'RMA',side:'home'}),true);
  assert.equal(roll.settle({stake:200000,step:0,legs:[{field:'h35',odds:1.6}]},[{h:2,a:2,fh:1}],200000).returned,320000);
  assert.equal(roll.settle({stake:200000,step:1,legs:[{field:'h35',odds:1.6}]},[{h:4,a:1,fh:4}],200000).nextBalance,200000);
  assert.equal(roll.settle({stake:200000,step:1,legs:[{field:'h35',odds:1.6}]},[{h:4,a:1}],200000),null);
@@ -100,19 +105,22 @@ test('RDP follows the table whitelist and starts at ₦2,000 with 1.11-1.55',()=
  assert.equal(roll.settle({stake:200000,step:0,legs:[{field:'tu25',side:'away',odds:1.2}]},[{h:0,a:3}],200000).status,'Lost');
 });
 
-test('research list allows a bet when either team has zero fails on that market',()=>{
+test('the 90% whitelist allows a bet when either team is listed for that market',()=>{
  const row=(field,home,away)=>({field,home,away});
- assert.equal(roll.rowTeamAllowed(row('u45','RAY','CHE')),true);
- assert.equal(roll.rowTeamAllowed(row('u45','CHE','ARS')),false);
- assert.equal(roll.rowTeamAllowed(row('u55','RBB','ARS')),true);
- assert.equal(roll.rowTeamAllowed(row('u55','TOU','ARS')),false);
- assert.equal(roll.rowTeamAllowed(row('u55','CHE','ARS')),false);
- assert.equal(roll.rowTeamAllowed(row('o05','SGE','CHE')),true);
+ assert.equal(roll.rowTeamAllowed(row('u55','RAY','CHE')),true);
+ assert.equal(roll.rowTeamAllowed(row('u55','LEC','NEW')),true);
+ assert.equal(roll.rowTeamAllowed(row('u55','CHE','NEW')),false);
+ assert.equal(roll.rowTeamAllowed(row('h35','PAR','CHE')),true);
+ assert.equal(roll.rowTeamAllowed(row('h35','ESP','ARS')),true);
+ assert.equal(roll.rowTeamAllowed(row('h35','ZZZ','XXX')),false);
+ assert.equal(roll.rowTeamAllowed(row('u45','MON','CHE')),true);
+ assert.equal(roll.rowTeamAllowed(row('u45','CHE','NEW')),false);
+ assert.equal(roll.rowTeamAllowed(row('o05','CHE','SUN')),true);
  assert.equal(roll.rowTeamAllowed(row('o05','BMU','CHE')),true);
- assert.equal(roll.rowTeamAllowed(row('o05','FRO','RAY')),false);
- assert.equal(roll.rowTeamAllowed(row('h35','AUX','CHE')),true);
- assert.equal(roll.rowTeamAllowed(row('h35','INT','CHE')),true);
- assert.equal(roll.rowTeamAllowed(row('h35','CHE','ARS')),false);
+ assert.equal(roll.rowTeamAllowed(row('o05','LEC','UDI')),false);
+ assert.equal(roll.rowTeamAllowed(row('h25','VCF','CHE')),true);
+ assert.equal(roll.rowTeamAllowed(row('h25','RAY','CHE')),false);
+ assert.equal(roll.rowTeamAllowed(row('tu25','LEC','MUN')),true);
  assert.equal(roll.rowTeamAllowed(row('o15','MON','RAY')),false);
 });
 
@@ -189,7 +197,8 @@ test('max payout under uses only the under markets and keeps the ticket even bel
 });
 
 test('website under tickets can price first-half under 2.5 and 1.5 for a trusted half team',()=>{
- assert.equal(roll.rowTeamAllowed({field:'h25',home:'RAY',away:'CHE'}),true);
+ assert.equal(roll.rowTeamAllowed({field:'h25',home:'VCF',away:'CHE'}),true);
+ assert.equal(roll.rowTeamAllowed({field:'h25',home:'RAY',away:'CHE'}),false);
  assert.equal(roll.rowTeamAllowed({field:'h15',home:'CHE',away:'ARS'}),false);
  const now=Date.now(), kick=new Date(now+600000).toISOString();
  const board=[{fixture:{eventId:'sr:match:half',home:'RAY',away:'MON',league:'Spain',kickoffUtc:kick},rows:[
@@ -253,7 +262,7 @@ test('one listed team keeps a game when either side is on any list and reads the
   {fixture:{eventId:'sr:match:bou',home:'SUN',away:'BOU',league:'England',kickoffUtc:new Date(kick).toISOString()},rows:[{field:'gg',odds:2.35,home:'SUN',away:'BOU',eventId:'sr:match:bou',pick:'GG Yes'}]}
  ];
  const ticket=roll.select(board,[],now,new Set(),lane);
- assert.deepEqual(ticket.legs.map(leg=>leg.away),['BOU']);
+ assert.deepEqual(ticket.legs.map(leg=>leg.away).sort(),['BOU','FUL']);
  const client={fetchPrematchPage:async(_sport,_page,_size,options)=>{
   assert.match(options.marketIds,/29/);
   return {data:{events:[{eventId:'sr:match:88011',homeTeamName:'ATM',awayTeamName:'ELC',tournamentId:'Spain',estimateStartTime:kick,sport:{id:'sr:sport:202120001'},markets:[
@@ -267,32 +276,42 @@ test('one listed team keeps a game when either side is on any list and reads the
  assert.equal(parsed[0].rows.find(row=>row.field==='tu25').pick,'ATM Under 2.5');
 });
 
-test('new markets use the strongest year teams because none were failure-free',()=>{
- assert.equal(roll.rowTeamAllowed({field:'h15',home:'VCF',away:'CHE'}),true);
- assert.equal(roll.rowTeamAllowed({field:'h25',home:'RSO',away:'SUN'}),true);
- assert.equal(roll.rowTeamAllowed({field:'ho05',home:'LIV',away:'RAY'}),true);
- assert.equal(roll.rowTeamAllowed({field:'o15',home:'CHE',away:'FUL'}),true);
- assert.equal(roll.rowTeamAllowed({field:'u25',home:'ALA',away:'NEW'}),true);
- assert.equal(roll.rowTeamAllowed({field:'gg',home:'NEW',away:'RAY'}),true);
- assert.equal(roll.rowTeamAllowed({field:'t05',home:'MCI',away:'GET'}),true);
- assert.equal(roll.rowTeamAllowed({field:'tu15',home:'ESP',away:'CHE'}),true);
+test('markets below 90% stay off the whitelist except year top 20% where it exists',()=>{
+ assert.equal(roll.rowTeamAllowed({field:'h25',home:'VCF',away:'CHE'}),true);
+ assert.equal(roll.rowTeamAllowed({field:'h25',home:'RSO',away:'SUN'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'h15',home:'VCF',away:'CHE'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'ho05',home:'LIV',away:'RAY'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'o15',home:'CHE',away:'FUL'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'u25',home:'ALA',away:'NEW'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'gg',home:'NEW',away:'RAY'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'t05',home:'MCI',away:'GET'}),false);
+ assert.equal(roll.rowTeamAllowed({field:'tu15',home:'ESP',away:'CHE'}),false);
  assert.equal(roll.rowTeamAllowed({field:'tu25',home:'LEC',away:'MUN'}),true);
- assert.equal(roll.rowTeamAllowed({field:'o15',home:'SUN',away:'FUL'}),false);
- assert.equal(roll.rowTeamAllowed({field:'h15',home:'MON',away:'FIO'}),true);
+ assert.equal(roll.rowTeamAllowed({field:'tu25',home:'ACM',away:'MUN'}),false);
 });
 
-test('whitelist band uses the first seven markets and banks the stake after 5 wins',()=>{
+test('whitelist band uses the 21 90% rows and banks the stake after 5 wins',()=>{
  assert.equal(roll.BAND.opening,200000);
  assert.equal(roll.BAND.minOdds,1.12);
  assert.equal(roll.BAND.maxOdds,1.19);
  assert.equal(roll.BAND.maxLegs,2);
  assert.equal(roll.bandAllowed({field:'u55',country:'spain',home:'ESP',away:'RMA'}),true);
+ assert.equal(roll.bandAllowed({field:'u55',country:'spain',home:'ALA',away:'RMA'}),true);
+ assert.equal(roll.bandAllowed({field:'h35',country:'spain',home:'VCF',away:'RMA'}),true);
  assert.equal(roll.bandAllowed({field:'h35',country:'spain',home:'GET',away:'RMA'}),true);
+ assert.equal(roll.bandAllowed({field:'u55',country:'italy',home:'UDI',away:'NAP'}),true);
  assert.equal(roll.bandAllowed({field:'u55',country:'italy',home:'FRO',away:'NAP'}),true);
  assert.equal(roll.bandAllowed({field:'h35',country:'italy',home:'LEC',away:'MIL'}),true);
+ assert.equal(roll.bandAllowed({field:'h35',country:'italy',home:'PAR',away:'MIL'}),true);
  assert.equal(roll.bandAllowed({field:'o05',country:'england',home:'MCI',away:'FUL'}),true);
+ assert.equal(roll.bandAllowed({field:'o05',country:'england',home:'SUN',away:'LEE'}),false);
  assert.equal(roll.bandAllowed({field:'u45',country:'italy',home:'UDI',away:'NAP'}),true);
- assert.equal(roll.bandAllowed({field:'u55',country:'france',home:'ESP',away:'OLM'}),false);
+ assert.equal(roll.bandAllowed({field:'u45',country:'germany',home:'MAI',away:'BAY'}),true);
+ assert.equal(roll.bandAllowed({field:'u45',country:'germany',home:'BMU',away:'BAY'}),false);
+ assert.equal(roll.bandAllowed({field:'h25',country:'spain',home:'VCF',away:'RMA'}),true);
+ assert.equal(roll.bandAllowed({field:'h25',country:'spain',home:'RAY',away:'RMA'}),false);
+ assert.equal(roll.bandAllowed({field:'tu25',country:'italy',home:'LEC',away:'MIL'}),true);
+ assert.equal(roll.bandAllowed({field:'u55',country:'france',home:'CHE',away:'ARS'}),false);
  assert.equal(roll.bandAllowed({field:'u25',country:'spain',home:'RAY',away:'GET'}),false);
  const won=roll.settle({stake:200000,step:4,takeProfitWins:5,keepProfit:0.3,legs:[{field:'o05',odds:1.15}]},[{h:1,a:0}],200000);
  assert.equal(won.banked,true);
@@ -307,18 +326,20 @@ test('whitelist band uses the first seven markets and banks the stake after 5 wi
  assert.equal(lost.nextStep,0);
 });
 
-test('the seven whitelist rows keep a team only on its own bet',()=>{
+test('the 90% whitelist rows keep a team only on its own bet',()=>{
  const now=Date.now();
  const row=(field,country,home,away)=>({fixture:{eventId:'sr:match:'+field+home,home,away,league:country,country,kickoffUtc:new Date(now+600000).toISOString()},rows:[{field,odds:1.2,home,away,country,league:country,eventId:'sr:match:'+field+home}]});
- const lane={minOdds:1.05,maxOdds:5,maxLegs:2,minProbability:0,marketFields:['o05','u45','u55','h35'],stack:true,tableOnly:true};
- const spain=roll.select([row('u45','spain','RAY','RMA'),row('o05','spain','RAY','RMA')],[],now,new Set(),lane);
+ const lane={minOdds:1.05,maxOdds:5,maxLegs:2,minProbability:0,marketFields:['o05','u45','u55','h35','h25','tu25'],stack:true,tableOnly:true};
+ const spain=roll.select([row('u55','spain','RAY','GET'),row('o05','spain','RAY','GET')],[],now,new Set(),lane);
  assert.equal(spain.legs.length,1);
- assert.equal(spain.legs[0].field,'u45');
- const england=roll.select([row('o05','england','CHE','ARS'),row('u55','england','CHE','ARS')],[],now,new Set(),lane);
- assert.equal(england.legs.length,1);
- assert.equal(england.legs[0].field,'o05');
- assert.equal(roll.bandAllowed({field:'h35',country:'italy',home:'UDI',away:'MIL'}),false);
- assert.equal(roll.bandAllowed({field:'u45',country:'italy',home:'UDI',away:'MIL'}),true);
+ assert.equal(spain.legs[0].field,'u55');
+ const italy=roll.select([row('o05','italy','UDI','MIL'),row('u45','italy','UDI','MIL')],[],now,new Set(),lane);
+ assert.equal(italy.legs.length,1);
+ assert.equal(italy.legs[0].field,'u45');
+ assert.equal(roll.bandAllowed({field:'h25',country:'spain',home:'VCF',away:'RMA'}),true);
+ assert.equal(roll.bandAllowed({field:'h25',country:'spain',home:'ESP',away:'RMA'}),false);
+ assert.equal(roll.bandAllowed({field:'u45',country:'germany',home:'MAI',away:'BAY'}),true);
+ assert.equal(roll.select([row('o05','england','SUN','LEE')],[],now,new Set(),lane),null);
 });
 
 test('November 95.8 to 98 uses the bet and team, at home or on either side',()=>{
