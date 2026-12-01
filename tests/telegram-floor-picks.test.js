@@ -14,7 +14,7 @@ test('gap qualification is exclusive to winner ticket and long shots rank odds f
 test('evening excludes morning match/type pairs even at 95 percent',()=>{const am=buildPack(pool(),{now});const excluded=new Set(am.plans.flatMap(p=>p.selections.map(pairKey)));const pm=buildPack(pool().map(c=>({...c,kickoffUtc:'2026-10-13T17:10:00Z'})),{now:new Date('2026-10-13T17:00:00Z'),excluded});for(const p of pm.plans)for(const c of p.selections)assert.ok(!excluded.has(pairKey(c)));});
 test('late tennis, live, started, next-day and invalid end times are excluded',()=>{const c={...pool().find(c=>c.betType==='streak_3_no'),kickoffUtc:'2026-10-13T20:00:00Z'};assert.equal(sameDay(c,now,'2026-10-13'),false);assert.equal(sameDay({...c,kickoffUtc:'2026-10-13T12:00:00Z'},now,'2026-10-13'),true);for(const change of [{live:true},{kickoffUtc:'2026-10-13T05:00:00Z'},{kickoffUtc:'2026-10-14T12:00:00Z'},{scheduledEndUtc:'bad'}])assert.equal(sameDay({...c,...change},now,'2026-10-13'),false);});
 function redis(){const values=new Map(),hashes=new Map();return {get:async k=>values.get(k),set:async(k,v)=>{values.set(k,v);return 'OK';},hVals:async k=>[...(hashes.get(k)?.values()||[])],hSet:async(k,f,v)=>{if(!hashes.has(k))hashes.set(k,new Map());hashes.get(k).set(f,v);},expire:async()=>1};}
-test('persistent checkpoints avoid duplicate sends after restart and save every code',async()=>{const r=redis(),codes=[],sent=[];let books=0;const deps={now:()=>now,loadPool:async()=>pool().map(c=>({...c,kickoffUtc:'2026-10-13T12:00:00Z'})),validate:async x=>x,book:async()=>({shareCode:'CODE'+(++books),shareURL:'https://example.test/booking/'+books}),saveCode:async(r,d,c)=>codes.push(c),track:async()=>{},updateTrack:async()=>{},send:async t=>sent.push(t)};const ctx={redis:r,dateKey:'2026-10-13',slotKey:'2026-10-13T07:00',slotTime:'07:00'};const a=await runFloorPicks(deps,ctx);assert.equal(a.ticketsSent,12);assert.equal(codes.length,12);assert.ok(sent.filter(t=>!t.includes("no qualifying variation")&&!t.includes("No distinct slip")).every(t=>t.includes("https://example.test/booking/")));await runFloorPicks(deps,ctx);assert.equal(books,12);assert.equal(sent.length,12);});
+test('persistent checkpoints avoid duplicate sends after restart and save every code',async()=>{const r=redis(),codes=[],sent=[];let books=0;const deps={now:()=>now,loadPool:async()=>pool().map(c=>({...c,kickoffUtc:'2026-10-13T12:00:00Z'})),validate:async x=>x,book:async()=>({shareCode:'CODE'+(++books),shareURL:'https://example.test/booking/'+books}),saveCode:async(r,d,c)=>codes.push(c),track:async()=>{},updateTrack:async()=>{},send:async t=>sent.push(t)};const ctx={redis:r,dateKey:'2026-10-13',slotKey:'2026-10-13T07:00',slotTime:'07:00'};const a=await runFloorPicks(deps,ctx);assert.equal(a.ticketsSent,16);assert.equal(codes.length,16);assert.ok(sent.filter(t=>!t.includes("no qualifying variation")&&!t.includes("No distinct slip")).every(t=>t.includes("https://example.test/booking/")));await runFloorPicks(deps,ctx);assert.equal(books,16);assert.equal(sent.length,16);});
 test('ambiguous booking reserves selections and cannot be booked again',async()=>{const r=redis();let books=0;const deps={now:()=>now,loadPool:async()=>pool().filter(c=>c.sport==='football'),validate:async x=>x,book:async()=>{books++;throw Error('timeout');},send:async()=>{},saveCode:async()=>{},track:async()=>{},updateTrack:async()=>{}};const ctx={redis:r,dateKey:'2026-10-13',slotKey:'2026-10-13T07:00',slotTime:'07:00'};await runFloorPicks(deps,ctx);const attempted=books;assert.ok(attempted>0);await runFloorPicks(deps,ctx);assert.equal(books,attempted);assert.ok((await r.hVals('telegram:floor:used:2026-10-13')).length);});
 test('daily winner plans accept any future fixture returned by the source',()=>{
  const {eligible}=require('../lib/telegramFloorPicks');const c={...pool()[0],kickoffUtc:'2026-10-25T12:00:00Z'};
@@ -61,7 +61,7 @@ test('cached 50-game plans migrate to 20 while completed checkpoints prevent a s
  const r=redis(),slot='migration';const old=buildPack(pool(),{now});old.plans=old.plans.filter(p=>!p.betTypes);for(const p of old.plans)if(p.longShot){p.maxGames=50;p.label='OLD 50';p.selections=pool().filter(c=>c.sport===p.sport).filter((c,i,a)=>a.findIndex(x=>x.eventId===c.eventId)===i).slice(0,50);}
  await r.set('telegram:floor:v3:pack:'+slot,JSON.stringify(old));await r.hSet('telegram:floor:v3:state:'+slot,'footballWinnersHalf70',JSON.stringify({id:'footballWinnersHalf70',status:'completed'}));
  const booked=[],deps={now:()=>now,loadPool:async()=>pool(),validate:async x=>x,book:async x=>{booked.push(x);return {shareCode:'M'+booked.length}},saveCode:async()=>{},track:async()=>{},updateTrack:async()=>{},send:async()=>{}};
- const result=await runFloorPicks(deps,{redis:r,dateKey:'2026-10-13',slotKey:slot,slotTime:'07:00',manualTest:true});assert.equal(result.ticketsSent,11);assert.ok(result.results.some(x=>x.id==='footballWinnersHalf70'&&x.reason==='completed'));assert.ok(booked.every(x=>x.length<=50));
+ const result=await runFloorPicks(deps,{redis:r,dateKey:'2026-10-13',slotKey:slot,slotTime:'07:00',manualTest:true});assert.equal(result.ticketsSent,15);assert.ok(result.results.some(x=>x.id==='footballWinnersHalf70'&&x.reason==='completed'));assert.ok(booked.every(x=>x.length<=50));
 });
 
 test('every automatic Telegram plan excludes generic, named and Asian handicaps before selection',()=>{
@@ -158,4 +158,24 @@ test('early mixed 5x books only the kickoff prefix, after regular tickets, and d
  assert.equal(booked.length,3);
  const withoutEarliest={...deps,validate:async x=>x[0]?.eventId==='T0'?x.slice(1):x};
  assert.equal((await runFloorPicks(withoutEarliest,{...ctx,slotKey:'missing',manualTest:true})).ticketsSent,2);
+});
+
+test('morning sends 50, 100, 250 and 1,000 for football, tennis and basketball, not the old 100,000 or 1,000 daily slips',()=>{
+ const morning=MORNING_PLANS.filter(p=>p.profitOdds);
+ assert.deepEqual(morning.map(p=>p.targetOdds),[50,100,250,1000]);
+ assert.ok(morning.every(p=>p.kickoffWindowDays===2&&p.floor===70&&p.sports.join()==='football,tennis,basketball'));
+ assert.equal(MORNING_PLANS.some(p=>p.id==='today10k1'||p.dailyHighOdds),false);
+ const {eligible}=require('../lib/telegramFloorPicks');
+ const plan=morning[0];
+ const base={eventId:'f1',marketId:'1',outcomeId:'1',betType:'home_win',sport:'football',probability:80,odds:1.4,kickoffUtc:'2026-10-14T12:00:00Z'};
+ assert.equal(eligible(base,plan,now,'2026-10-13',new Set()),true);
+ assert.equal(eligible({...base,sport:'hockey',betType:'hockey_winner'},plan,now,'2026-10-13',new Set()),false);
+ assert.equal(eligible({...base,kickoffUtc:'2026-10-15T12:00:00Z'},plan,now,'2026-10-13',new Set()),false);
+ const rows=['football','tennis','basketball'].flatMap(sport=>Array.from({length:40},(_,i)=>({eventId:sport+i,marketId:'1',outcomeId:'1',betType:sport==='football'?'home_win':sport+'_winner',sport,probability:90-i,odds:1.25,kickoffUtc:'2026-10-13T18:00:00Z'})));
+ const built=buildPack(rows,{now,plans:morning}).plans;
+ for(const ticket of built){
+  const odds=ticket.selections.reduce((n,c)=>n*c.odds,1);
+  assert.ok(odds+1e-9>=ticket.targetOdds,ticket.id);
+  assert.ok(ticket.selections.every(c=>plan.sports.includes(c.sport)));
+ }
 });
