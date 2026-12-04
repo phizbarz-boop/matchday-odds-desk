@@ -39,7 +39,8 @@ function slate(sport){
 const response=(data,status=200)=>({ok:status<400,status,headers:{get:k=>k==='content-type'?'application/json':null,getSetCookie:()=>[]},text:async()=>JSON.stringify(data)});
 direct.setFetchForTesting(async(url,options)=>{
   const u=new URL(url);reads.push(url);
-  for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(cookie|authorization|token|accessToken|refreshToken|device-?id)$/i);
+  for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(authorization|token|accessToken|refreshToken|device-?id)$/i);
+  assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
   if(u.pathname.endsWith('/orders/share')&&options.method==='POST'){
     assert.notEqual(sportyRequest()?.anonymous,true);bookingAttempts++;const selections=JSON.parse(options.body).selections;
     assert.ok(selections.length>0&&selections.length<=40);assert.ok(selections.every(s=>s.eventId.startsWith('sr:match:hourly-model-')&&!/early|prematch|finished|unknown/.test(s.eventId)));

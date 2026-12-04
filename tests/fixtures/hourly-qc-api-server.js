@@ -44,7 +44,8 @@ if(process.env.TEST_HOURLY_ALL_SPORTS==='true')fixture.handball=handballBoard();
 const response=data=>({ok:true,status:200,headers:{get:k=>k==='content-type'?'application/json':null,getSetCookie:()=>[]},text:async()=>JSON.stringify(data)});
 direct.setFetchForTesting(async(url,options)=>{
   const u=new URL(url);
-  for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(cookie|authorization|token|accessToken|refreshToken|device-?id)$/i);
+  for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(authorization|token|accessToken|refreshToken|device-?id)$/i);
+  assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
   if(u.pathname.includes('/orders/share')) {
     if(options.method==='POST'){
       const selections=JSON.parse(options.body).selections;

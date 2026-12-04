@@ -22,6 +22,29 @@ test('all six sports are configured with SportyBet sport ids', () => {
   }
 });
 
+test('a forbidden event detail keeps tennis prices already on the public list', async () => {
+  const future = Date.now() + 86400000;
+  const event = (id, markets) => ({eventId:id,homeTeamName:'Player A',awayTeamName:'Player B',estimateStartTime:future,tournament:'ATP Test Open',markets});
+  let details=0;
+  direct.setFetchForTesting(async (url, options) => {
+    const u = new URL(url);
+    assert.match(u.pathname,/\/factsCenter\//);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
+    if(u.searchParams.get('eventId')){details++;return jsonResponse({bizCode:19003,message:'Forbidden'},{ok:false,status:403});}
+    return jsonResponse([
+      event('sr:match:kept',[market('186','Winner',[outcome('4','Player A',null,1.4),outcome('5','Player B',null,2.8)])]),
+      event('sr:match:missing',[]),
+    ]);
+  });
+  try {
+    const {withFreshSportyRequest}=require('../lib/sportyRequest');
+    const res=await withFreshSportyRequest(()=>getSportMarket('tennis','winner',{hours:72,maxPages:1}),{reset:true});
+    assert.equal(details,1);
+    assert.equal(res.rows.length,2);
+    assert.ok(res.rows.every(r=>r.eventId==='sr:match:kept'&&r.marketId==='186'));
+  } finally { direct.setFetchForTesting(null); }
+});
+
 test('tennis prematch rows are scraped directly from SportyBet pages', async () => {
   const future = Date.now() + 86400000;
   direct.setFetchForTesting(async url => {

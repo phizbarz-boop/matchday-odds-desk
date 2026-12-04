@@ -32,7 +32,7 @@ for(const sport of Object.keys(sporting)) {
 const response=(data,status=200)=>({ok:status<400,status,headers:{get:key=>key==='content-type'?'application/json':null,getSetCookie:()=>[]},text:async()=>JSON.stringify(data)});
 direct.setFetchForTesting(async(url,options)=>{
   const u=new URL(url);reads.push(url);
-  assert.ok(!options.headers.Cookie&&!options.headers.Authorization&&!options.headers.token);
+  assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);assert.ok(!options.headers.Authorization&&!options.headers.token);
   if(u.pathname.endsWith('/orders/share')&&options.method==='POST') {
     const selections=JSON.parse(options.body).selections;bookings.push(selections);
     if(mode==='booking-failure')return response({bizCode:19000,message:'The selected SportyBet outcome was suspended'},400);

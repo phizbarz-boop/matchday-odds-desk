@@ -26,7 +26,8 @@ test('public website reads never log in or attach/change the configured dummy se
   t.after(()=>{direct.setFetchForTesting(null);direct._session.token=token;direct._session.cookies.clear();for(const [k,v] of cookies)direct._session.cookies.set(k,v);for(const [k,v] of Object.entries(prior))if(v==null)delete process.env[k];else process.env[k]=v;});
   const calls=[];direct.setFetchForTesting(async(url,options)=>{
     assert.match(new URL(url).pathname,/\/(?:factsCenter\/|orders\/share)/);
-    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(cookie|authorization|token|accessToken|refreshToken)$/i);
+    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(authorization|token|accessToken|refreshToken)$/i);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     calls.push(url);return response(envelope([event('football')]));
   });
   await withPublicSportyRequest(async()=>{

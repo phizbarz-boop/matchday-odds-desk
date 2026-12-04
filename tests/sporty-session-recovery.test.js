@@ -45,7 +45,8 @@ test('booking defaults to anonymous sharing even with expired saved dummy creden
   direct.setBrowserLoginForTesting(async()=>assert.fail('Anonymous booking must not open a sign-in browser'));
   direct.setFetchForTesting(async(url,options)=>{
     assert.match(new URL(url).pathname,/\/orders\/share$/);assert.equal(options.method,'POST');posts++;
-    for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(cookie|authorization|token|accessToken|refreshToken|device-?id|x-auth-token)$/i);
+    for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(authorization|token|accessToken|refreshToken|device-?id|x-auth-token)$/i);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     assert.equal(options.headers['Current-Country'],'NG');assert.equal(options.headers['Content-Type'],'application/json;charset=UTF-8');
     assert.deepEqual(JSON.parse(options.body),{selections:[{eventId:'fixture',marketId:'1',specifier:null,outcomeId:'1'}]});
     return response({bizCode:10000,data:{shareCode:'ANONYMOUS-CODE'}},['accessToken=unrelated-guest-response; Max-Age=60']);
@@ -68,7 +69,7 @@ test('anonymous share rejections never retry through dummy login or mutate a loa
     direct._session.loaded=true;direct._session.token='private-bearer';
     direct._session.cookies.set('accessToken',{value:'private-cookie',expiresAt:null});
     let posts=0;direct.setFetchForTesting(async(url,options)=>{
-      assert.match(new URL(url).pathname,/\/orders\/share$/);assert.equal(options.headers.Cookie,undefined);
+      assert.match(new URL(url).pathname,/\/orders\/share$/);assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
       assert.equal(options.headers.Authorization,undefined);assert.equal(options.headers.token,undefined);
       posts++;return response(payload,['accessToken=; Max-Age=0'],status);
     });
@@ -81,7 +82,7 @@ test('anonymous share rejections never retry through dummy login or mutate a loa
 test('anonymous sharing needs no account configuration and preserves parameterized market lines',async t=>{
   const {direct}=client(t,{SPORTYBET_BOOKING_MODE:''});
   direct.setFetchForTesting(async(url,options)=>{
-    assert.equal(options.headers.Cookie,undefined);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     assert.deepEqual(JSON.parse(options.body),{selections:[{eventId:'fixture',marketId:'166',specifier:'total=8.5',outcomeId:'12'}]});
     return response({bizCode:10000,data:{shareCode:'CORNERS-CODE'}});
   });
@@ -92,7 +93,7 @@ test('anonymous sharing needs no account configuration and preserves parameteriz
 
 test('an unknown anonymous booking response remains uncertain and is not automatically posted again',async t=>{
   const {direct}=client(t,{SPORTYBET_BOOKING_MODE:''});let posts=0;
-  direct.setFetchForTesting(async(url,options)=>{assert.match(new URL(url).pathname,/\/orders\/share$/);assert.equal(options.headers.Cookie,undefined);posts++;throw Error('Fixture response lost');});
+  direct.setFetchForTesting(async(url,options)=>{assert.match(new URL(url).pathname,/\/orders\/share$/);assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);posts++;throw Error('Fixture response lost');});
   await assert.rejects(direct.createBookingCode([{eventId:'fixture',marketId:'1',outcomeId:'1'}]),e=>e.code==='SPORTYBET_NETWORK'&&e.bookingOutcomeUnknown===true);
   assert.equal(posts,1);assert.equal(direct._session.loaded,false);assert.equal(direct.sessionStatus().loginCount,0);
 });
@@ -109,7 +110,7 @@ test('existing codes use the public share-code path even inside a read-only cach
   direct.setFetchForTesting(async(url,options)=>{
     const parsed=new URL(url);assert.equal(parsed.pathname,'/api/ng/orders/share/FIXTURE');
     assert.equal(parsed.searchParams.has('shareCode'),false);assert.equal(options.method,'GET');
-    assert.equal(options.headers.Cookie,undefined);reads++;return response({bizCode:10000,data:{shareCode:'FIXTURE'}});
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);reads++;return response({bizCode:10000,data:{shareCode:'FIXTURE'}});
   });
   const {withPublicSportyRequest}=require('../lib/sportyRequest');
   const result=await withPublicSportyRequest(()=>direct.lookupBooking('FIXTURE',{fresh:true}));
@@ -119,7 +120,7 @@ test('existing codes use the public share-code path even inside a read-only cach
 test('an explicitly configured legacy lookup keeps its query format and stays public',async t=>{
   const {direct}=client(t,{SPORTYBET_BOOKING_MODE:'',SPORTYBET_BOOKING_LOOKUP_STYLE:'query'});
   direct.setFetchForTesting(async(url,options)=>{const parsed=new URL(url);assert.equal(parsed.pathname,'/api/ng/orders/share');
-    assert.equal(parsed.searchParams.get('shareCode'),'FIXTURE');assert.equal(options.headers.Cookie,undefined);return response({bizCode:10000,data:{shareCode:'FIXTURE'}});});
+    assert.equal(parsed.searchParams.get('shareCode'),'FIXTURE');assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);return response({bizCode:10000,data:{shareCode:'FIXTURE'}});});
   assert.equal((await direct.lookupBooking('FIXTURE')).data.shareCode,'FIXTURE');assert.equal(direct._session.loaded,false);
 });
 
@@ -129,7 +130,8 @@ test('public prematch, live, details and existing codes ignore saved and configu
   let reads=0;
   direct.setFetchForTesting(async(url,options)=>{
     assert.match(new URL(url).pathname,/\/(?:factsCenter\/|orders\/share)/);
-    for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(cookie|authorization|token|accessToken|refreshToken|device-?id|x-auth-token)$/i);
+    for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(authorization|token|accessToken|refreshToken|device-?id|x-auth-token)$/i);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     reads++;return response({bizCode:10000,data:[]},['accessToken=unrelated-public-cookie; Max-Age=60']);
   });
   await Promise.all(Array.from({length:32},(_,i)=>direct.fetchPrematchPage('sr:sport:1',1,10,{marketIds:String(i)})));
@@ -142,7 +144,7 @@ test('public prematch, live, details and existing codes ignore saved and configu
 test('a rejected public feed never falls back to dummy authentication',async t=>{
   const {direct}=client(t,credentials);let reads=0;
   direct.setFetchForTesting(async(url,options)=>{
-    assert.match(new URL(url).pathname,/\/factsCenter\//);assert.equal(options.headers.Cookie,undefined);
+    assert.match(new URL(url).pathname,/\/factsCenter\//);assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     reads++;return response({bizCode:11000,message:'Public feed rejected'},[],401);
   });
   await assert.rejects(direct.fetchLivePage('sr:sport:1',1,10),e=>e.code==='SPORTYBET_HTTP'&&e.status===401);

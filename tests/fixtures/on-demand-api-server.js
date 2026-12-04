@@ -50,7 +50,8 @@ function currentEvent(sport){
 const response=data=>({ok:true,status:200,headers:{get:k=>k==='content-type'?'application/json':null,getSetCookie:()=>[]},text:async()=>JSON.stringify(data)});
 direct.setFetchForTesting(async(url,options)=>{
   const u=new URL(url);
-  for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(cookie|authorization|token|accessToken|refreshToken|device-?id)$/i);
+  for(const name of Object.keys(options.headers))assert.doesNotMatch(name,/^(authorization|token|accessToken|refreshToken|device-?id)$/i);
+  assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
   assert.ok(u.pathname.includes('/factsCenter/'),'fixture must only read sports data');
   state.reads++;
   if(state.fail)throw new Error('Fixture SportyBet source unavailable');

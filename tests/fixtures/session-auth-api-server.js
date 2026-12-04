@@ -53,7 +53,8 @@ direct.setFetchForTesting(async (url, options) => {
     return response({bizCode:12000, innerMsg:'Mock failure', message:'Looks like we’re having trouble on our end. Please try again later.'});
   }
   if(endpoint.includes('/factsCenter/') || endpoint.includes('/orders/share') && options.method==='GET'){
-    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(cookie|authorization|token|accessToken|refreshToken|device-id)$/i);
+    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(authorization|token|accessToken|refreshToken|device-id)$/i);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     if(endpoint.includes('/orders/share')) {
       state.lookupReads++;
       const event=extractUpcomingEvents(fixture.football).events[0];
@@ -65,7 +66,8 @@ direct.setFetchForTesting(async (url, options) => {
     return response(bySportId.get(parsed.searchParams.get('sportId'))||fixture.football);
   }
   if(publicBooking&&endpoint.endsWith('/orders/share')&&options.method==='POST'){
-    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(cookie|authorization|token|accessToken|refreshToken|device-?id)$/i);
+    for(const key of Object.keys(options.headers))assert.doesNotMatch(key,/^(authorization|token|accessToken|refreshToken|device-?id)$/i);
+    assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);
     assert.equal(options.headers['Current-Country'],'NG');assert.equal(options.headers['Content-Type'],'application/json;charset=UTF-8');
     const body=JSON.parse(options.body);assert.deepEqual(Object.keys(body),['selections']);
     assert.ok(body.selections.every(s=>Object.keys(s).sort().join(',')==='eventId,marketId,outcomeId,specifier'));

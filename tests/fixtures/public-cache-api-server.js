@@ -34,7 +34,7 @@ function slate(sport){const [marketId,desc]=sporting[sport],three=['football','h
 const response=(data,status=200)=>({ok:status<400,status,headers:{get:k=>k==='content-type'?'application/json':null,getSetCookie:()=>[]},text:async()=>JSON.stringify(data)});
 direct.setFetchForTesting(async(url,options)=>{
   const u=new URL(url);
-  assert.ok(!options.headers.Cookie&&!options.headers.Authorization&&!options.headers.token);reads.push(url);
+  assert.match(options.headers.Cookie,/^deviceId=[^;]+$/);assert.ok(!options.headers.Authorization&&!options.headers.token);reads.push(url);
   if(u.pathname.endsWith('/orders/share')&&options.method==='POST'){
     assert.notEqual(sportyRequest()?.anonymous,true);const selections=JSON.parse(options.body).selections;
     assert.ok(selections.length>0&&selections.every(s=>s.eventId&&s.marketId&&s.outcomeId));bookings.push(selections);

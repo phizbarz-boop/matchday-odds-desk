@@ -20,7 +20,9 @@ test('all API requests carry the web client headers and a deviceId cookie', () =
   assert.match(SRC, /function ensureDeviceId\(\)/);
   assert.match(SRC, /'clientid': String\(process\.env\.SPORTYBET_CLIENT_ID \|\| 'web'\)/);
   assert.match(SRC, /'platform': String\(process\.env\.SPORTYBET_PLATFORM \|\| 'web'\)/);
-  assert.match(SRC, /'Cookie': cookieHeader\(\)/);
+  assert.match(SRC, /headers\['Cookie'\] = cookies/);
+  assert.match(SRC, /visitorDeviceCookie\(\)/);
+  assert.match(SRC, /cookieHeader\(\)/);
   assert.match(SRC, /session\.cookies\.set\('deviceId'/);
 });
 
