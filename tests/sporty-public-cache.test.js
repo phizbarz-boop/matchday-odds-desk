@@ -119,6 +119,19 @@ test('fresh public validation updates prices/probabilities and rejects a now-liv
   const valid=await validatePublicSelections([original],{client:c,now:()=>clock});assert.equal(valid.length,1);assert.equal(valid[0].odds,2.5);assert.ok(valid[0].probability<original.probability);
   fresh.status=1;fresh.matchStatus='H1';assert.deepEqual(await validatePublicSelections([original],{client:c,now:()=>clock}),[]);
 });
+test('a catalog larger than the Redis limit stays on this server instead of being rejected upstream',async t=>{
+  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'oversized-public-catalog-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
+  const file=path.join(directory,'catalog.json'),redis=fakeRedis(),catalog=await collect(client());
+  const warnings=[];
+  const cache=createPublicCache({getRedis:async()=>redis,file,redisValueLimit:32,collect:async()=>catalog,logger:{warn(message){warnings.push(message);}}});
+  const saved=await cache.refresh();
+  assert.equal(saved.catalog.generatedAt,catalog.generatedAt);
+  assert.equal(await redis.get(CACHE_KEY),null);
+  assert.equal(await redis.get('predictions:latest'),null);
+  assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).generatedAt,catalog.generatedAt);
+  assert.equal(cache.status().lastRun.status,'completed');
+  assert.match(warnings.join('\n'),/Redis value limit/);
+});
 test('a damaged cache can be rebuilt instead of breaking every later refresh',async t=>{
   const directory=fs.mkdtempSync(path.join(os.tmpdir(),'damaged-public-catalog-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));
   const file=path.join(directory,'catalog.json'),redis=fakeRedis(),catalog=await collect(client());

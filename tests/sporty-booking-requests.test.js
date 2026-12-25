@@ -61,14 +61,17 @@ test('a failed authentication result is retained without a second login attempt'
   assert.equal(failed.statusCode,503);assert.equal(failed.body.authFailure.reason,'browser_page_timeout');
   await submit(manager,handler,request(id));assert.equal(logins,1);
 });
-test('status storage failures preserve uncertainty and malformed requests never book',async()=>{
+test('storage outage keeps one booking in this process and a missing id stays unconfirmed',async()=>{
   const manager=createBookingRequests({getRedis:async()=>{throw Error('private connection details');},logger});let calls=0;
-  const handler=async(req,res)=>{calls++;res.json({shareCode:'UNEXPECTED'});};
-  const rejected=await submit(manager,handler,request(randomUUID()));assert.equal(rejected.statusCode,503);assert.equal(calls,0);
+  const handler=async(req,res)=>{calls++;res.json({shareCode:'LOCAL-CODE'});};
+  const id=randomUUID();
+  const accepted=await submit(manager,handler,request(id));assert.equal(accepted.statusCode,202);
+  const done=await completed(manager,id);assert.equal(done.body.shareCode,'LOCAL-CODE');assert.equal(calls,1);
+  const again=await submit(manager,handler,request(id));assert.equal(again.body.shareCode,'LOCAL-CODE');assert.equal(calls,1);
   const missing=await status(manager,randomUUID());assert.equal(missing.statusCode,503);assert.equal(missing.body.bookingOutcomeUnknown,true);
   assert.doesNotMatch(JSON.stringify(missing.body),/private connection details/);
   assert.equal((await submit(manager,handler,request('bad-id'))).statusCode,400);
-  assert.equal((await submit(manager,handler,request(randomUUID(),{selections:[]}))).statusCode,400);assert.equal(calls,0);
+  assert.equal((await submit(manager,handler,request(randomUUID(),{selections:[]}))).statusCode,400);assert.equal(calls,1);
 });
 test('a known code remains available when persisting its final result fails',async()=>{
   const redis=fakeRedis(),set=redis.set;
