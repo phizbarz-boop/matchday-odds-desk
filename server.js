@@ -760,12 +760,15 @@ async function allowBookingRequest(req) {
   const ip = req.ip || req.socket?.remoteAddress || 'unknown';
   const bucket = Math.floor(Date.now() / 60000);
   const key = `sportybet:bookrate:${ip}:${bucket}`;
-  const client = await getRedis();
+  let client = null;
+  try { client = await getRedis(); } catch { client = null; }
 
   if (client) {
-    const count = await client.incr(key);
-    if (count === 1) await client.expire(key, 70);
-    return count <= maxPerMinute;
+    try {
+      const count = await client.incr(key);
+      if (count === 1) await client.expire(key, 70);
+      return count <= maxPerMinute;
+    } catch { /* Redis rejected the counter. Use the in-process limit. */ }
   }
 
   const old = bookingMemoryRate.get(key) || 0;
