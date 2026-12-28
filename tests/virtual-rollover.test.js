@@ -290,6 +290,18 @@ test('markets below 90% stay off the whitelist except year top 20% where it exis
  assert.equal(roll.rowTeamAllowed({field:'tu25',home:'ACM',away:'MUN'}),false);
 });
 
+test('telegram virtual rollover keeps compounding after five wins and resets only on a loss',()=>{
+ const fifth=roll.settle({stake:200000,step:4,keepProfit:0.3,legs:[{field:'o05',odds:1.15}]},[{h:1,a:0}],200000);
+ assert.equal(fifth.status,'Won');
+ assert.equal(fifth.banked,undefined);
+ assert.equal(fifth.nextStep,5);
+ assert.equal(fifth.nextBalance,209000);
+ const lost=roll.settle({stake:209000,step:5,keepProfit:0.3,takeProfitWins:0,legs:[{field:'o05',odds:1.15}]},[{h:0,a:0}],200000);
+ assert.equal(lost.status,'Lost');
+ assert.equal(lost.nextBalance,200000);
+ assert.equal(lost.nextStep,0);
+});
+
 test('whitelist band uses the 21 90% rows and banks the stake after 5 wins',()=>{
  assert.equal(roll.BAND.opening,200000);
  assert.equal(roll.BAND.minOdds,1.12);
